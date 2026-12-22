@@ -1,0 +1,13 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local runtime state, secrets, logs & huge binary models (re-downloaded by Setup-New-PC.bat)
+data/config.json
+data/canvas_state.json
+data/server.log
+data/calories.json
+data/media/
+data/models/
+data/voices/

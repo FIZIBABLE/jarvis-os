@@ -1,0 +1,9 @@
+{
+  "name": "J.A.R.V.I.S. Remote",
+  "short_name": "JARVIS",
+  "start_url": "/mobile",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "description": "Vzdálený hlasový AI operátor pro tvé PC"
+}

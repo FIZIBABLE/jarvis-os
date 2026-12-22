@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>J.A.R.V.I.S. · Mobil</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #000;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: 10px;
+    }
+    .brand { font-family: ui-monospace, Consolas, monospace; font-size: 13px; letter-spacing: 0.16em; font-weight: 700; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; display: inline-block; margin-right: 6px; box-shadow: 0 0 10px #38bdf8; }
+    .pills { display: flex; gap: 6px; }
+    .pill {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .pill.active { background: #fff; color: #000; font-weight: 600; }
+    .section-title {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.45);
+      margin-bottom: 6px;
+    }
+    .box {
+      background: #08080a;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .chat-log {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      max-height: 44dvh;
+    }
+    .msg { padding: 10px 12px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+    .msg.user { background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.3); align-self: flex-end; max-width: 85%; }
+    .msg.ai { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); align-self: flex-start; max-width: 92%; }
+    .apr-card, .job-card {
+      background: #0d0d10;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 10px;
+      padding: 11px;
+      margin-top: 8px;
+    }
+    .apr-btns { display: flex; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.07);
+      color: #fff;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn.ok { background: #fff; color: #000; border-color: #fff; }
+    .btn.no { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+    .bar { height: 5px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+    .bar > div { height: 100%; background: #fff; transition: width 0.3s ease; }
+    .composer {
+      display: flex;
+      gap: 8px;
+      position: sticky;
+      bottom: 0;
+      background: #000;
+      padding-top: 8px;
+    }
+    .composer input {
+      flex: 1;
+      background: #0d0d10;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 12px;
+      color: #fff;
+      padding: 12px 14px;
+      font-size: 15px;
+      outline: none;
+    }
+    .composer button {
+      background: #fff;
+      color: #000;
+      border: none;
+      border-radius: 12px;
+      padding: 0 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mic-btn { background: rgba(56,189,248,0.2) !important; color: #7dd3fc !important; border: 1px solid rgba(56,189,248,0.4) !important; }
+    .mic-btn.rec { background: #ef4444 !important; color: #fff !important; }
+    /* Fullscreen Incoming Call overlay ("J.A.R.V.I.S. volá...") */
+    .call-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: radial-gradient(circle at center, #082032 0%, #000 72%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      text-align: center;
+      gap: 18px;
+    }
+    .call-overlay.show { display: flex; }
+    .call-ring {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #7dd3fc, #0284c7);
+      box-shadow: 0 0 40px rgba(56,189,248,0.7);
+      animation: pulse 1.3s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.12); opacity: 1; }
+    }
+    .call-title { font-size: 22px; font-weight: 700; }
+    .call-msg { font-size: 15px; color: rgba(255,255,255,0.78); max-width: 340px; line-height: 1.5; }
+    .call-actions { display: flex; gap: 14px; width: 100%; max-width: 320px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot" id="conn-dot"></span>J.A.R.V.I.S. REMOTE</div>
+    <div class="pills">
+      <button class="pill" data-p="jarvis">JARVIS</button>
+      <button class="pill" data-p="ultron">ULTRON</button>
+      <button class="pill" data-p="rose">ROSE</button>
+    </div>
+  </header>
+
+  <section class="box" id="approvals-box" style="display:none;">
+    <div class="section-title">Čeká na schválení na PC</div>
+    <div id="approvals-list"></div>
+  </section>
+
+  <section class="box" id="jobs-box" style="display:none;">
+    <div class="section-title">Běžící úkoly na PC</div>
+    <div id="jobs-list"></div>
+  </section>
+
+  <section class="box chat-log" id="chat-log">
+    <div class="msg ai">Jsem připojený k tvému PC. Napiš nebo řekni, co mám na počítači udělat (instalace, Steam hry, soubory, připomínky).</div>
+  </section>
+
+  <form class="composer" id="cmd-form">
+    <button type="button" class="mic-btn" id="mic-btn" title="Mluvit">🎙</button>
+    <input id="cmd-input" type="text" autocomplete="off" placeholder="Řekni nebo napiš příkaz pro PC…" />
+    <button type="submit">Poslat</button>
+  </form>
+
+  <div class="call-overlay" id="call-overlay">
+    <div class="call-ring"></div>
+    <div style="font-family:monospace;font-size:11px;letter-spacing:0.2em;color:#7dd3fc;">PŘÍCHOZÍ HOVOR · PC</div>
+    <div class="call-title" id="call-title">J.A.R.V.I.S. volá…</div>
+    <div class="call-msg" id="call-msg"></div>
+    <div class="call-actions">
+      <button class="btn no" id="call-decline">Zavěsit</button>
+      <button class="btn ok" id="call-accept">Přijmout &amp; Poslechnout</button>
+    </div>
+  </div>
+
+  <script>
+    const chatLog = document.getElementById("chat-log");
+    const cmdForm = document.getElementById("cmd-form");
+    const cmdInput = document.getElementById("cmd-input");
+    const micBtn = document.getElementById("mic-btn");
+    const approvalsBox = document.getElementById("approvals-box");
+    const approvalsList = document.getElementById("approvals-list");
+    const jobsBox = document.getElementById("jobs-box");
+    const jobsList = document.getElementById("jobs-list");
+    const callOverlay = document.getElementById("call-overlay");
+    const callTitle = document.getElementById("call-title");
+    const callMsg = document.getElementById("call-msg");
+    let activeCall = null;
+    let ringTimer = null;
+
+    function addMsg(role, text) {
+      const el = document.createElement("div");
+      el.className = "msg " + role;
+      el.textContent = text;
+      chatLog.appendChild(el);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      return el;
+    }
+
+    function playRingTone() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AC();
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((f, i) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.frequency.value = f;
+          g.gain.setValueAtTime(0.001, now + i * 0.14);
+          g.gain.linearRampToValueAtTime(0.08, now + i * 0.14 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.35);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(now + i * 0.14); o.stop(now + i * 0.14 + 0.38);
+        });
+      } catch {}
+    }
+
+    function showIncomingCall(call) {
+      if (!call || call.dismissed) return;
+      activeCall = call;
+      callTitle.textContent = call.title || "J.A.R.V.I.S. volá…";
+      callMsg.textContent = call.message || "";
+      callOverlay.classList.add("show");
+      if (navigator.vibrate) navigator.vibrate([250, 150, 250, 150, 250]);
+      playRingTone();
+      clearInterval(ringTimer);
+      ringTimer = setInterval(playRingTone, 2400);
+    }
+
+    async function closeCall(speak) {
+      clearInterval(ringTimer);
+      callOverlay.classList.remove("show");
+      const c = activeCall;
+      activeCall = null;
+      if (c) {
+        fetch("/api/calls/dismiss", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id }) }).catch(() => {});
+        if (speak && c.message) {
+          addMsg("ai", `📞 ${c.title}: ${c.message}`);
+          try {
+            const r = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: `${c.title}. ${c.message}` }) });
+            if (r.ok) {
+              const url = URL.createObjectURL(await r.blob());
+              const a = new Audio(url);
+              a.play().catch(() => {});
+            }
+          } catch {}
+        }
+      }
+    }
+
+    document.getElementById("call-accept").onclick = () => closeCall(true);
+    document.getElementById("call-decline").onclick = () => closeCall(false);
+
+    function renderApprovals(items) {
+      const pending = (items || []).filter((x) => x.status === "pending");
+      approvalsBox.style.display = pending.length ? "block" : "none";
+      approvalsList.innerHTML = "";
+      pending.forEach((a) => {
+        const div = document.createElement("div");
+        div.className = "apr-card";
+        div.innerHTML = `<div style="font-weight:700;font-size:14px;">${a.title}</div><div style="font-size:12px;color:rgba(255,255,255,0.68);margin-top:4px;">${a.description}</div>`;
+        const row = document.createElement("div");
+        row.className = "apr-btns";
+        const ok = document.createElement("button");
+        ok.className = "btn ok"; ok.textContent = "✅ Povolit";
+        ok.onclick = () => decideApproval(a.id, true);
+        const no = document.createElement("button");
+        no.className = "btn no"; no.textContent = "❌ Zamítnout";
+        no.onclick = () => decideApproval(a.id, false);
+        row.append(ok, no);
+        div.appendChild(row);
+        approvalsList.appendChild(div);
+      });
+    }
+
+    async function decideApproval(id, approved) {
+      const r = await fetch("/api/approvals/decide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, approved, source: "mobile" }),
+      });
+      const d = await r.json();
+      addMsg("ai", (approved ? "✅ " : "❌ ") + (d.summary || "Vyřízeno."));
+      refreshAll();
+    }
+
+    function renderJobs(items) {
+      const active = (items || []).slice(0, 5);
+      jobsBox.style.display = active.length ? "block" : "none";
+      jobsList.innerHTML = "";
+      active.forEach((j) => {
+        const div = document.createElement("div");
+        div.className = "job-card";
+        div.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600;"><span>${j.title}</span><span>${j.progress}%</span></div><div style="font-size:11px;color:rgba(255,255,255,0.6);margin-top:3px;">${j.message || j.status}</div><div class="bar"><div style="width:${j.progress}%"></div></div>`;
+        jobsList.appendChild(div);
+      });
+    }
+
+    async function refreshAll() {
+      try {
+        const r = await fetch("/api/status");
+        const d = await r.json();
+        renderApprovals(d.pending_approvals || []);
+        renderJobs(d.jobs || []);
+        document.querySelectorAll(".pill").forEach((b) => b.classList.toggle("active", b.dataset.p === d.persona));
+      } catch {}
+    }
+
+    async function sendCmd(text) {
+      if (!text.trim()) return;
+      addMsg("user", text);
+      const aiEl = addMsg("ai", "Přemýšlím…");
+      let full = "";
+      try {
+        const res = await fetch("/api/command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ command: text }),
+        });
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const frames = buf.split("\n\n");
+          buf = frames.pop() || "";
+          for (const f of frames) {
+            let ev = "", dataStr = "";
+            for (const ln of f.split("\n")) {
+              if (ln.startsWith("event:")) ev = ln.slice(6).trim();
+              else if (ln.startsWith("data:")) dataStr += ln.slice(5).trim();
+            }
+            if (!dataStr) continue;
+            const p = JSON.parse(dataStr);
+            if (ev === "delta") { full += p.text || ""; aiEl.textContent = full; }
+            else if (ev === "reply") { aiEl.textContent = p.text || full; }
+          }
+        }
+        refreshAll();
+      } catch (e) {
+        aiEl.textContent = "Chyba spojení s PC: " + e.message;
+      }
+    }
+
+    cmdForm.onsubmit = (e) => {
+      e.preventDefault();
+      const q = cmdInput.value.trim();
+      cmdInput.value = "";
+      sendCmd(q);
+    };
+
+    document.querySelectorAll(".pill").forEach((b) => {
+      b.onclick = async () => {
+        await fetch("/api/persona", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ persona: b.dataset.p }) });
+        refreshAll();
+      };
+    });
+
+    // Mobile voice recording via MediaRecorder -> RTX 5090 Whisper large-v3-turbo
+    let mediaRec = null, chunks = [];
+    micBtn.onclick = async () => {
+      if (mediaRec && mediaRec.state === "recording") {
+        mediaRec.stop();
+        micBtn.classList.remove("rec");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = [];
+        mediaRec = new MediaRecorder(stream);
+        mediaRec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        mediaRec.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(chunks, { type: mediaRec.mimeType || "audio/webm" });
+          const r = await fetch("/api/stt", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+          const d = await r.json();
+          if (d.text) sendCmd(d.text);
+        };
+        mediaRec.start();
+        micBtn.classList.add("rec");
+      } catch {}
+    };
+
+    // Live SSE event stream from PC for instant Approvals, Job progress & Incoming Calls!
+    const es = new EventSource("/api/events");
+    es.addEventListener("hello", (e) => {
+      const d = JSON.parse(e.data);
+      renderApprovals(d.approvals);
+      renderJobs(d.jobs);
+      if ((d.calls || []).length) showIncomingCall(d.calls[0]);
+    });
+    es.addEventListener("approval_created", refreshAll);
+    es.addEventListener("approval_decided", refreshAll);
+    es.addEventListener("job_created", refreshAll);
+    es.addEventListener("job_updated", refreshAll);
+    es.addEventListener("job_finished", refreshAll);
+    es.addEventListener("incoming_call", (e) => showIncomingCall(JSON.parse(e.data)));
+    refreshAll();
+  </script>
+</body>
+</html>

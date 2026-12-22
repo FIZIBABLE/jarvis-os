@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="cs" data-theme="jarvis" data-layout="center">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S.</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- PURE PITCH-BLACK OLED SPATIAL STAGE (ZERO TOOLBAR CLUTTER) -->
+  <main id="stage" class="stage">
+    <div id="drop-banner" class="drop-banner hidden">
+      <span>Pusť obrázek nebo video sem</span>
+    </div>
+  </main>
+
+  <!-- WHISPER-SUBTLE CORNER CONTROLS (ONLY VISIBLE ON HOVER) -->
+  <div class="corner-controls">
+    <button type="button" id="wake-dot-btn" class="ghost-dot" title="Wake-word režim „Jarvisi“ (zapnout/vypnout)">◎</button>
+    <button type="button" id="arrange-btn" class="ghost-dot hidden" title="Srovnat karty">⊞</button>
+    <button type="button" id="clear-btn" class="ghost-dot hidden" title="Vyčistit obrazovku (Esc)">✕</button>
+    <button type="button" id="palette-btn" class="ghost-dot" title="Příkazy & Nastavení (Ctrl+K)">⌘</button>
+  </div>
+
+  <!-- LIVING 3D WEBGL SHADER ORB (DEAD CENTER WHEN CLEAN, GLIDES TO BOTTOM-RIGHT WHEN CARDS APPEAR) -->
+  <div id="orb-anchor" class="orb-anchor">
+    <button type="button" id="orb-btn" class="orb-btn" title="Klikni nebo stiskni Mezerník (mluvit / přerušit)">
+      <canvas id="orb-canvas" class="orb-canvas"></canvas>
+    </button>
+  </div>
+
+  <!-- VIEWPORT-FIXED CAPTIONS & WHISPER (OUTSIDE TRANSFORMED ORB ANCHOR SO THEY NEVER SQUISH) -->
+  <div id="tool-whisper" class="tool-whisper hidden"></div>
+  <div id="caption" class="caption hidden"></div>
+  <div id="idle-cue" class="idle-cue">Mezerník · mluv &nbsp;·&nbsp; Ctrl+K · příkazy</div>
+
+  <!-- LIGHTBOX FOR FULL-BLEED IMAGE ZOOM -->
+  <div id="lightbox" class="lightbox hidden">
+    <img id="lightbox-img" alt="" />
+  </div>
+
+  <!-- RAYCAST-STYLE HIDDEN COMMAND PALETTE & SETTINGS (CTRL+K) -->
+  <div id="palette-backdrop" class="palette-backdrop hidden">
+    <div class="palette" role="dialog" aria-modal="true">
+      <form id="palette-form" class="palette-input-row">
+        <span class="palette-prompt">›</span>
+        <input id="palette-input" type="text" autocomplete="off" placeholder="Napiš příkaz Jarvisi a stiskni Enter…" />
+        <span class="kbd">ESC</span>
+      </form>
+
+      <div class="palette-section">
+        <div class="palette-label">Rychlé akce</div>
+        <div class="palette-actions">
+          <button type="button" class="pal-chip" data-pal-action="voice">Mluvit (Mezerník)</button>
+          <button type="button" class="pal-chip" id="pal-wake-btn" data-pal-action="wake">Wake „Jarvisi“: VYP</button>
+          <button type="button" class="pal-chip" id="pal-handsfree-btn" data-pal-action="handsfree">Hands-free: VYP</button>
+          <button type="button" class="pal-chip" id="pal-output-btn" data-pal-action="output">Zvuk: Windows</button>
+          <button type="button" class="pal-chip" id="pal-chimes-btn" data-pal-action="chimes">Zvuky UI: ZAP</button>
+          <button type="button" class="pal-chip" id="pal-theme-btn" data-pal-action="theme">Orb: JARVIS</button>
+          <button type="button" class="pal-chip" data-pal-action="arrange">Srovnat karty</button>
+          <button type="button" class="pal-chip" data-pal-action="clear">Vyčistit plátno</button>
+          <button type="button" class="pal-chip" data-pal-action="reset">Nová paměť</button>
+          <button type="button" class="pal-chip" data-pal-action="fullscreen">Fullscreen</button>
+          <button type="button" class="pal-chip" data-pal-action="shortcut">Zástupce na Ploše</button>
+        </div>
+      </div>
+
+      <div class="palette-section">
+        <div class="palette-label">Mozek &amp; Hlas (nízká latence)</div>
+        <div class="palette-grid">
+          <label class="pal-field">
+            <span>Ollama model</span>
+            <select id="cfg-model">
+              <option value="auto">Auto (nejrychlejší)</option>
+            </select>
+          </label>
+          <label class="pal-field">
+            <span>Hlasový engine (CZ)</span>
+            <select id="cfg-voice-engine">
+              <option value="edge">Vestavěný HD (0 Kč · streaming)</option>
+              <option value="piper">Lokální offline CZ (Piper Jirka · 0 Kč)</option>
+              <option value="elevenlabs">ElevenLabs Flash v2.5 (~180 ms · TOP)</option>
+              <option value="openai">OpenAI gpt-4o-mini-tts (přirozený)</option>
+              <option value="local_http">Lokální GPU TTS (Chatterbox / XTTS)</option>
+            </select>
+          </label>
+          <label class="pal-field">
+            <span>Hlasový profil (vestavěný HD)</span>
+            <select id="cfg-voice-preset">
+              <option value="jarvis">J.A.R.V.I.S. HD (Brian — hluboký klidný)</option>
+              <option value="william">J.A.R.V.I.S. Britský HD (William)</option>
+              <option value="andrew">Andrew HD (přirozený, teplý)</option>
+              <option value="ultron">U.L.T.R.O.N. HD (hluboký, ostrý)</option>
+              <option value="antonin_cz">Antonín CZ (nativní český)</option>
+              <option value="rose">R.O.S.E. HD (Ava — přirozený ženský)</option>
+            </select>
+          </label>
+          <label class="pal-field">
+            <span>STT stav</span>
+            <input type="text" id="cfg-stt-info" readonly value="Whisper CUDA…" />
+          </label>
+        </div>
+
+        <div id="cfg-eleven-box" class="palette-grid hidden" style="margin-top:8px;">
+          <label class="pal-field">
+            <span>ElevenLabs API klíč</span>
+            <input type="password" id="cfg-eleven-key" placeholder="sk_…" />
+          </label>
+          <label class="pal-field">
+            <span>ElevenLabs Voice ID</span>
+            <input type="text" id="cfg-eleven-voice" placeholder="JBFqnCBsd6RMkjVDRZzb" />
+          </label>
+        </div>
+
+        <div id="cfg-openai-box" class="palette-grid hidden" style="margin-top:8px;">
+          <label class="pal-field">
+            <span>OpenAI API klíč</span>
+            <input type="password" id="cfg-openai-key" placeholder="sk-…" />
+          </label>
+          <label class="pal-field">
+            <span>OpenAI hlas</span>
+            <select id="cfg-openai-voice">
+              <option value="onyx">Onyx (hlubší Jarvis)</option>
+              <option value="ash">Ash (přirozený mužský)</option>
+              <option value="echo">Echo</option>
+              <option value="nova">Nova (ženský)</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="cfg-local-tts-box" class="palette-grid hidden" style="margin-top:8px;">
+          <label class="pal-field" style="grid-column:1/-1;">
+            <span>Lokální TTS endpoint (Chatterbox-Czech / XTTS-v2)</span>
+            <input type="text" id="cfg-local-tts-url" placeholder="http://127.0.0.1:8020/tts" />
+          </label>
+        </div>
+
+        <div class="palette-foot">
+          <span id="palette-status" class="pal-status"></span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="pal-test-voice" class="pal-chip">Vyzkoušet hlas</button>
+            <button type="button" id="pal-save-cfg" class="pal-chip primary">Uložit nastavení</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="palette-section">
+        <div class="palette-label">Mobil, Telegram &amp; Volání po dokončení (0 Kč)</div>
+        <div class="palette-grid">
+          <label class="pal-field">
+            <span>Telegram Bot Token (@BotFather)</span>
+            <input type="password" id="cfg-tg-token" placeholder="123456:ABC…" />
+          </label>
+          <label class="pal-field">
+            <span>ntfy.sh téma (push do mobilu)</span>
+            <input type="text" id="cfg-ntfy-topic" placeholder="muj-jarvis-tajny" />
+          </label>
+          <label class="pal-field">
+            <span>Wake-on-LAN MAC adresa</span>
+            <input type="text" id="cfg-wol-mac" placeholder="AA:BB:CC:DD:EE:FF" />
+          </label>
+          <div class="pal-field" style="justify-content:flex-end;flex-direction:row;align-items:flex-end;gap:6px;">
+            <a href="/mobile" target="_blank" class="pal-chip" style="text-decoration:none;">Otevřít /mobile</a>
+            <button type="button" id="pal-test-call" class="pal-chip">Test zavolání</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="palette-section">
+        <div class="palette-label">Aktivní skilly (skills/)</div>
+        <div id="palette-skills" class="palette-skills"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/orb_webgl.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
